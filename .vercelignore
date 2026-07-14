@@ -1,0 +1,7 @@
+assets-source/
+docs/
+tests/
+output/
+design-qa.md
+playwright.config.ts
+vitest.config.mjs
