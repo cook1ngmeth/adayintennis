@@ -17,3 +17,7 @@ When implementing from a selected generated mock, treat that image as the source
 - Skill opens with the three-stroke list. Each stroke resolves into a compact lesson centered on an interactive horizontal seven-phase rail and a compact stage selector.
 - The default lesson view shows only the imperative cue, two side-by-side movement frames, concise Technique and Body summaries, the session CTA, and one collapsed full-details disclosure.
 - Every movement pair uses exactly two existing stills. A phase-specific arrow appears over the second frame, and both biomechanical imagery and directional arrows mirror safely for left-handed users.
+- Typography uses a deliberate Manrope learning hierarchy: 450–500 for instruction, 550 for secondary labels, 650 for headings and selected states, and 700 for imperative cues and primary actions.
+- Prefer semantic learning icons over generic fitness or playback symbols: BookOpenCheck for Skill, Target for Technique, PersonStanding for Body, CalendarClock for sessions, ListChecks for exercise access, and Layers3 for stage selection.
+- Each stroke exposes a read-only 14-exercise library behind Skill, organized as one court drill and one body exercise for each of its seven phases. Exercise browsing never advances progress.
+- Practice Setup previews the six generated session steps and must stay synchronized with selected duration, stage, and readiness; only the guided session records completion.

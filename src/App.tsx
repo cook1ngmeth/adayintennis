@@ -1,19 +1,24 @@
 import {
   Activity,
   ArrowLeft,
+  BookOpenCheck,
+  CalendarClock,
   ChartNoAxesColumnIncreasing,
   Check,
+  ChevronDown,
   ChevronRight,
   CircleAlert,
   Clock3,
   Download,
-  Dumbbell,
-  Footprints,
+  Layers3,
+  ListChecks,
+  PersonStanding,
   Play,
   RotateCcw,
   Settings2,
   ShieldCheck,
   Sparkles,
+  Target,
   Trash2,
   Upload,
   WifiOff,
@@ -46,6 +51,7 @@ import {
 } from "react-router-dom";
 import { useRegisterSW } from "virtual:pwa-register/react";
 import { MediaSequence } from "./components/MediaSequence";
+import { ExerciseModule, practiceKindIcons, SessionPlanPreview } from "./components/LearningExerciseList";
 import { curriculum, getPhase, getStroke, stageLabel, stages } from "./content/curriculum";
 import { buildSessionSteps, stepsToItems } from "./session";
 import {
@@ -138,6 +144,7 @@ function GuardedRoutes() {
         <Route index element={<Navigate to="/skills" replace />} />
         <Route path="skills" element={<Skills />} />
         <Route path="skills/:strokeId" element={<StrokeRedirect />} />
+        <Route path="skills/:strokeId/exercises" element={<ExerciseLibrary />} />
         <Route path="skills/:strokeId/:phaseId" element={<PhaseDetail profile={state.profile!} />} />
         <Route path="practice/new" element={<PracticeSetup profile={state.profile!} />} />
         <Route path="progress" element={<Progress />} />
@@ -191,7 +198,7 @@ function AppShell({ profile }: { profile: Profile | null }) {
 function BottomNav() {
   return (
     <nav className="bottom-nav" aria-label="Primary navigation">
-      <NavLink to="/skills"><Activity aria-hidden="true" /><span>Skill</span></NavLink>
+      <NavLink to="/skills"><BookOpenCheck aria-hidden="true" /><span>Skill</span></NavLink>
       <NavLink to="/progress"><ChartNoAxesColumnIncreasing aria-hidden="true" /><span>Progress</span></NavLink>
     </nav>
   );
@@ -388,6 +395,27 @@ function StrokeRedirect() {
   return <Navigate to={`/skills/${stroke.id}/${current.id}?stage=${stageId}`} replace />;
 }
 
+function StageSelector({ strokeId, stageId, onChange }: { strokeId: StrokeId; stageId: StageId; onChange: (stageId: StageId) => void }) {
+  return (
+    <label className="compact-stage-select">
+      <span className="sr-only">Proficiency stage</span>
+      <Layers3 aria-hidden="true" />
+      <select
+        aria-label="Proficiency stage"
+        value={stageId}
+        onChange={(event) => onChange(event.target.value as StageId)}
+      >
+        {stages.map((stage) => (
+          <option value={stage.id} key={stage.id}>
+            {strokeId === "serve" ? stage.serveLabel : stage.label}
+          </option>
+        ))}
+      </select>
+      <ChevronDown aria-hidden="true" />
+    </label>
+  );
+}
+
 function PhaseDetail({ profile }: { profile: Profile }) {
   const { strokeId: strokeParam, phaseId } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -416,20 +444,7 @@ function PhaseDetail({ profile }: { profile: Profile }) {
       <section className="cue-hero cue-hero--lesson compact-lesson-hero">
         <div className="lesson-meta-row">
           <p className="cue-meta">{stroke.shortLabel.toUpperCase()} · PHASE {index + 1} OF 7</p>
-          <label className="compact-stage-select">
-            <span className="sr-only">Proficiency stage</span>
-            <select
-              aria-label="Proficiency stage"
-              value={stageId}
-              onChange={(event) => setSearchParams({ stage: event.target.value })}
-            >
-              {stages.map((stage) => (
-                <option value={stage.id} key={stage.id}>
-                  {stroke.id === "serve" ? stage.serveLabel : stage.label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <StageSelector strokeId={stroke.id} stageId={stageId} onChange={(nextStage) => setSearchParams({ stage: nextStage })} />
         </div>
         <h1>{phase.cue}</h1>
       </section>
@@ -439,17 +454,27 @@ function PhaseDetail({ profile }: { profile: Profile }) {
 
       <section className="lesson-summary-rows" aria-label="Lesson essentials">
         <div className="lesson-summary-row">
-          <span className="round-icon"><Sparkles aria-hidden="true" /></span>
+          <span className="round-icon"><Target aria-hidden="true" /></span>
           <div><strong>Technique</strong><span>{techniqueGate}</span></div>
         </div>
         <div className="lesson-summary-row">
-          <span className="round-icon"><Dumbbell aria-hidden="true" /></span>
+          <span className="round-icon"><PersonStanding aria-hidden="true" /></span>
           <div><strong>Body</strong><span>{bodyGate}</span></div>
         </div>
       </section>
 
       <Link className="primary-button primary-button--large lesson-session-cta" to={`/practice/new?stroke=${stroke.id}&phase=${phase.id}&stage=${stageId}`}>
-        <Play aria-hidden="true" /> Start {profile.preferredDuration} min session
+        <CalendarClock aria-hidden="true" /> Start {profile.preferredDuration} min session
+      </Link>
+
+      <Link
+        className="lesson-exercise-link"
+        to={`/skills/${stroke.id}/exercises?stage=${stageId}`}
+        state={{ from: `/skills/${stroke.id}/${phase.id}?stage=${stageId}` }}
+      >
+        <span className="round-icon"><ListChecks aria-hidden="true" /></span>
+        <span><strong>Exercise library</strong><small>View all 14 exercises</small></span>
+        <ChevronRight aria-hidden="true" />
       </Link>
 
       <details className="lesson-all-details">
@@ -510,6 +535,58 @@ function PhaseDetail({ profile }: { profile: Profile }) {
   );
 }
 
+function ExerciseLibrary() {
+  const { strokeId: strokeParam } = useParams();
+  const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const progress = useProgress();
+  if (!isStrokeId(strokeParam)) return <NotFound />;
+
+  const stroke = getStroke(strokeParam);
+  const requestedStage = searchParams.get("stage");
+  const stageId = isStageId(requestedStage)
+    ? requestedStage
+    : currentStageForStroke(progress, stroke.id);
+  const requestedBackTo = typeof location.state === "object" && location.state && "from" in location.state
+    ? (location.state as { from?: unknown }).from
+    : undefined;
+  const backTo = typeof requestedBackTo === "string" && requestedBackTo.startsWith(`/skills/${stroke.id}/`)
+    ? requestedBackTo
+    : `/skills/${stroke.id}/${stroke.phases[0].id}?stage=${stageId}`;
+
+  return (
+    <div className="screen exercise-library-screen">
+      <ScreenHeader
+        backTo={backTo}
+        label="Exercises"
+        action={<Link to="/settings/data" className="icon-button" aria-label="Data and app settings"><Settings2 aria-hidden="true" /></Link>}
+      />
+
+      <section className="exercise-library-hero">
+        <div className="lesson-meta-row">
+          <p className="cue-meta">{stroke.shortLabel.toUpperCase()} · 7 PHASES</p>
+          <StageSelector strokeId={stroke.id} stageId={stageId} onChange={(nextStage) => setSearchParams({ stage: nextStage })} />
+        </div>
+        <p className="eyebrow">Exercise library</p>
+        <h1>{stroke.shortLabel} exercises</h1>
+        <p>Seven court drills and seven body exercises, organized in learning order.</p>
+      </section>
+
+      <div className="learning-exercise-library">
+        {stroke.phases.map((phase, phaseIndex) => (
+          <ExerciseModule
+            key={phase.id}
+            strokeId={stroke.id}
+            phase={phase}
+            phaseIndex={phaseIndex}
+            stageId={stageId}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function PhaseRail({ strokeId, activeIndex, stageId }: { strokeId: StrokeId; activeIndex: number; stageId: StageId }) {
   const stroke = getStroke(strokeId);
   const railRef = useRef<HTMLOListElement>(null);
@@ -552,6 +629,10 @@ function PracticeSetup({ profile }: { profile: Profile }) {
   const [discomfort, setDiscomfort] = useState(0);
   const [starting, setStarting] = useState(false);
   const phase = getPhase(strokeId, phaseId);
+  const sessionPreviewSteps = useMemo(
+    () => buildSessionSteps(phase, duration, stageId, readiness === "stop" ? "reduced" : readiness),
+    [duration, phase, readiness, stageId],
+  );
 
   const changeStroke = (next: StrokeId) => {
     setStrokeId(next);
@@ -638,21 +719,14 @@ function PracticeSetup({ profile }: { profile: Profile }) {
         <div className="adaptation-message"><ShieldCheck aria-hidden="true" /><span>Volume and difficulty will be reduced. Every step includes an easier option.</span></div>
       ) : null}
 
+      {readiness !== "stop" && <SessionPlanPreview steps={sessionPreviewSteps} duration={duration} />}
+
       <button type="button" className="primary-button primary-button--large" disabled={starting || readiness === "stop"} onClick={start}>
-        <Play aria-hidden="true" /> {starting ? "Starting…" : `Start ${duration} min session`}
+        <CalendarClock aria-hidden="true" /> {starting ? "Starting…" : `Start ${duration} min session`}
       </button>
     </div>
   );
 }
-
-const stepIcon = (kind: string) => {
-  if (kind === "warmup") return <Sparkles aria-hidden="true" />;
-  if (kind === "footwork") return <Footprints aria-hidden="true" />;
-  if (kind === "physical") return <Dumbbell aria-hidden="true" />;
-  if (kind === "benchmark") return <ShieldCheck aria-hidden="true" />;
-  if (kind === "log") return <Activity aria-hidden="true" />;
-  return <Play aria-hidden="true" />;
-};
 
 function SessionRunner({ profile }: { profile: Profile }) {
   const { sessionId } = useParams();
@@ -701,6 +775,7 @@ function SessionRunner({ profile }: { profile: Profile }) {
 
   const index = Math.min(session.currentStep, steps.length - 1);
   const step = steps[index];
+  const StepIcon = practiceKindIcons[step.kind];
   const isLog = step.kind === "log";
   const mins = String(Math.floor(elapsed / 60)).padStart(2, "0");
   const secs = String(elapsed % 60).padStart(2, "0");
@@ -731,7 +806,7 @@ function SessionRunner({ profile }: { profile: Profile }) {
       <div className="session-progress"><span style={{ width: `${((index + 1) / steps.length) * 100}%` }} /></div>
 
       <section className="session-step">
-        <span className="session-step__icon">{stepIcon(step.kind)}</span>
+        <span className="session-step__icon"><StepIcon aria-hidden="true" /></span>
         <p className="eyebrow">{step.eyebrow}</p>
         <h1>{step.title}</h1>
         <p className="session-step__instruction">{step.instruction}</p>

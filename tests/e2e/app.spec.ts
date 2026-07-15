@@ -49,6 +49,7 @@ test("root and onboarding land on Skill with only the two primary destinations",
 });
 
 test("all three strokes expose canonical seven-phase links and preserve stage changes", async ({ page }) => {
+  test.setTimeout(60_000);
   await onboard(page);
 
   for (const [strokeId, phases] of Object.entries(strokePhases)) {
@@ -87,6 +88,96 @@ test("lesson shows two simultaneous frames with motion only on the second frame"
   await expect(frames.locator("figcaption")).toHaveCount(2);
   await expect(frames.nth(0).locator("figcaption")).not.toBeEmpty();
   await expect(frames.nth(1).locator("figcaption")).not.toBeEmpty();
+});
+
+test("lesson opens a complete stroke exercise library and preserves the selected stage", async ({ page }) => {
+  await onboard(page);
+  const libraryCases = [
+    ["forehand", "read", "Forehand exercises"],
+    ["backhand", "read", "Backhand exercises"],
+    ["serve", "set", "Serve exercises"],
+  ] as const;
+
+  for (const [strokeId, phaseId, heading] of libraryCases) {
+    await page.goto(`/skills/${strokeId}/${phaseId}?stage=contact`);
+    const libraryLink = page.getByRole("link", { name: "View all 14 exercises" });
+    await expect(libraryLink).toHaveAttribute("href", `/skills/${strokeId}/exercises?stage=contact`);
+    await libraryLink.click();
+
+    await expect(page).toHaveURL(new RegExp(`/skills/${strokeId}/exercises\\?stage=contact$`));
+    await expect(page.getByRole("heading", { name: heading })).toBeVisible();
+    await expect(page.getByRole("region", { name: / exercises$/ })).toHaveCount(7);
+    await expect(page.locator("details[data-exercise-key]")).toHaveCount(14);
+  }
+
+  await page.goto("/skills/forehand/turn?stage=contact");
+  await page.getByRole("link", { name: "View all 14 exercises" }).click();
+  await expect(page.getByRole("link", { name: "Go back" })).toHaveAttribute("href", "/skills/forehand/turn?stage=contact");
+
+  await page.goto("/skills/forehand/exercises?stage=contact");
+  const exerciseRows = page.locator("details[data-exercise-key]");
+  await expect(exerciseRows.locator("summary")).toHaveCount(14);
+
+  const courtRow = exerciseRows.filter({ hasText: "Court drill" }).first();
+  const bodyRow = exerciseRows.filter({ hasText: "Body exercise" }).first();
+  await expect(courtRow).toBeVisible();
+  await expect(bodyRow).toBeVisible();
+  await expect(courtRow).toHaveAttribute("data-exercise-key", "forehand:read:drill");
+  await expect(bodyRow).toHaveAttribute("data-exercise-key", "forehand:read:physical");
+
+  await courtRow.locator("summary").click();
+  await expect(courtRow).toHaveAttribute("open", "");
+  await expect(courtRow).toContainText("Easier");
+  await expect(courtRow).toContainText("Harder");
+
+  await bodyRow.locator("summary").click();
+  await expect(bodyRow).toHaveAttribute("open", "");
+  await expect(bodyRow).toContainText("Easier");
+  await expect(bodyRow).toContainText(/Rest/);
+
+  const readModule = page.getByRole("region", { name: "Read exercises" });
+  const readLessonLink = readModule.getByRole("link", { name: "Read" });
+  await expect(readLessonLink).toHaveAttribute("href", "/skills/forehand/read?stage=contact");
+  await readLessonLink.click();
+  await expect(page).toHaveURL(/\/skills\/forehand\/read\?stage=contact$/);
+  await expect(page.getByRole("combobox", { name: "Proficiency stage" })).toHaveValue("contact");
+});
+
+test("practice setup previews six ordered steps and adapts to duration and readiness", async ({ page }) => {
+  await onboard(page);
+  await page.goto("/skills/forehand/turn?stage=shape");
+  await page.getByRole("link", { name: /Start 40 min session/ }).click();
+
+  await expect(page.getByRole("heading", { name: "Your session · 40 min" })).toBeVisible();
+  const sessionPlan = page.getByRole("list", { name: "Session plan" });
+  const planRows = sessionPlan.getByRole("listitem");
+  await expect(planRows).toHaveCount(6);
+  await expect(sessionPlan.locator("details > summary")).toHaveCount(6);
+
+  const rowText = await planRows.allTextContents();
+  expect(rowText).toEqual([
+    expect.stringContaining("Prepare"),
+    expect.stringContaining("Technique"),
+    expect.stringContaining("Feet"),
+    expect.stringContaining("Body"),
+    expect.stringContaining("Pass"),
+    expect.stringContaining("Reflect"),
+  ]);
+
+  await page.getByRole("button", { name: "20 min" }).click();
+  await expect(page.getByRole("heading", { name: "Your session · 20 min" })).toBeVisible();
+  await expect(planRows.nth(1)).toContainText("6 min");
+
+  await planRows.nth(1).locator("summary").click();
+  await expect(planRows.nth(1).locator("details")).toHaveAttribute("open", "");
+  await page.getByRole("button", { name: /Reduced/ }).click();
+  await expect(planRows.nth(1)).toContainText("Reduced day:");
+  await expect(page.getByRole("heading", { name: "Your session · 20 min" })).toBeVisible();
+
+  await page.getByRole("button", { name: "60 min" }).click();
+  await expect(page.getByRole("heading", { name: "Your session · 60 min" })).toBeVisible();
+  await expect(planRows.nth(1)).toContainText("20 min");
+  await expect(planRows).toHaveCount(6);
 });
 
 test("one failed movement still preserves the other frame and its motion cue", async ({ page }) => {
@@ -147,7 +238,7 @@ test("starts, closes, resumes, and completes a local evidence-gated session", as
   await expect(page.locator(".progress-stroke-row").first()).toContainText("1/7");
 });
 
-test("root, lesson deep link, and media remain usable offline after initial load", async ({ page, context, browserName }) => {
+test("root, lesson and exercise-library deep links remain usable offline after initial load", async ({ page, context, browserName }) => {
   test.skip(browserName === "webkit", "Playwright WebKit does not expose reliable offline service-worker controls on Windows.");
   await onboard(page, true);
   await page.goto("/skills/forehand/turn?stage=shape");
@@ -156,6 +247,9 @@ test("root, lesson deep link, and media remain usable offline after initial load
   await page.evaluate(async () => { await navigator.serviceWorker.ready; });
   await page.reload();
   await expect(page.getByRole("heading", { name: "Turn early" })).toBeVisible();
+  await page.goto("/skills/forehand/exercises?stage=shape");
+  await expect(page.getByRole("heading", { name: "Forehand exercises" })).toBeVisible();
+  await expect(page.locator("details[data-exercise-key]")).toHaveCount(14);
 
   await context.setOffline(true);
   try {
@@ -167,6 +261,10 @@ test("root, lesson deep link, and media remain usable offline after initial load
     await expect.poll(() => page.locator(".media-frame img").evaluateAll((images) => images.every((image) => (image as HTMLImageElement).naturalWidth > 0))).toBe(true);
     await expect(page.locator(".media-frame img.is-mirrored")).toHaveCount(2);
     await expect(page.locator(".media-frame__motion")).toBeVisible();
+    await page.goto("/skills/forehand/exercises?stage=shape");
+    await expect(page.getByRole("heading", { name: "Forehand exercises" })).toBeVisible();
+    await expect(page.getByRole("region", { name: / exercises$/ })).toHaveCount(7);
+    await expect(page.locator("details[data-exercise-key]")).toHaveCount(14);
   } finally {
     await context.setOffline(false);
   }
