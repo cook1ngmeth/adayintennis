@@ -17,6 +17,10 @@ The generation direction specified a generic adult beginner, neutral apparel, no
 
 The icon master was generated as an original tennis-ball and baseline symbol. `scripts/create_icons.py` converts the generated orange variation to the product's exact flat `#CC4E0E` field and `#FBFAF7` mark, then emits regular, maskable, and Apple touch sizes.
 
+## Design reference
+
+`compact-skill-reference.png` is the user-supplied mobile layout reference for the compact Skill lesson redesign. It is retained only for visual QA and is excluded from the runtime deployment bundle.
+
 ## Release review boundary
 
 This media is educational illustration, not motion capture. Before public clinical, coaching, or commercial claims are added, a qualified tennis coach should re-review all loading, contact, and recovery positions. The application copy deliberately treats imagery as supporting demonstration rather than as the sole source of instruction.

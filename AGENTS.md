@@ -13,3 +13,7 @@ When implementing from a selected generated mock, treat that image as the source
 - Keep runtime copy and media generic: no athlete or event names, marks, logos, or claims of affiliation.
 - Product scope is adult beginners, forehand, two-handed backhand, and serve. All content remains browseable; progress is evidence-gated and local-first.
 - UI stays light, text-led, spacious, and minimal: no gradients, shadows, dark mode, decorative charts, or extra accent colors.
+- Primary navigation exposes only Skill and Progress. Today is not a visible destination; practice remains a supporting flow launched from Skill.
+- Skill opens with the three-stroke list. Each stroke resolves into a compact lesson centered on an interactive horizontal seven-phase rail and a compact stage selector.
+- The default lesson view shows only the imperative cue, two side-by-side movement frames, concise Technique and Body summaries, the session CTA, and one collapsed full-details disclosure.
+- Every movement pair uses exactly two existing stills. A phase-specific arrow appears over the second frame, and both biomechanical imagery and directional arrows mirror safely for left-handed users.

@@ -34,7 +34,7 @@ export default defineConfig({
         name: "Tennis Foundation",
         short_name: "Foundation",
         description: "Beginner tennis technique, footwork, body preparation, and local progress training.",
-        start_url: "/",
+        start_url: "/skills",
         scope: "/",
         display: "standalone",
         orientation: "any",

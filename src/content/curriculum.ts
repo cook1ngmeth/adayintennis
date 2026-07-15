@@ -1,6 +1,8 @@
 import { z } from "zod";
 import type {
   GateCategory,
+  MediaSequence,
+  MotionCue,
   PhaseId,
   PhaseLesson,
   StageId,
@@ -24,13 +26,43 @@ const keyframes: Record<StrokeId, string[]> = {
   serve: ["ready", "set", "start", "toss", "coil", "drive", "strike", "recover"],
 };
 
+const motionCues: Record<StrokeId, Record<string, MotionCue>> = {
+  forehand: {
+    read: { icon: "directional", anchor: "top-right", rotation: 0, mirrorWithHandedness: true, label: "Follow the incoming ball toward the forehand side" },
+    split: { icon: "directional", anchor: "center-right", rotation: 90, mirrorWithHandedness: false, label: "Lower into a balanced split-step landing" },
+    turn: { icon: "rotation", anchor: "center-right", rotation: 0, mirrorWithHandedness: true, label: "Rotate the shoulders and racket together" },
+    move: { icon: "directional", anchor: "bottom-right", rotation: 0, mirrorWithHandedness: true, label: "Move laterally toward the forehand contact area" },
+    space: { icon: "separation", anchor: "center-right", rotation: 0, mirrorWithHandedness: false, label: "Create horizontal space between the body and racket" },
+    strike: { icon: "directional", anchor: "center-right", rotation: -45, mirrorWithHandedness: true, label: "Swing forward and upward through contact" },
+    recover: { icon: "directional", anchor: "bottom-right", rotation: 180, mirrorWithHandedness: true, label: "Push laterally back toward recovery position" },
+  },
+  backhand: {
+    read: { icon: "directional", anchor: "top-left", rotation: 180, mirrorWithHandedness: true, label: "Follow the incoming ball toward the backhand side" },
+    split: { icon: "directional", anchor: "center-left", rotation: 90, mirrorWithHandedness: false, label: "Lower into a balanced split-step landing" },
+    turn: { icon: "rotation", anchor: "center-left", rotation: 0, mirrorWithHandedness: true, label: "Rotate both shoulders while the hands stay connected" },
+    move: { icon: "directional", anchor: "bottom-left", rotation: 180, mirrorWithHandedness: true, label: "Move laterally toward the backhand contact area" },
+    space: { icon: "separation", anchor: "center-left", rotation: 0, mirrorWithHandedness: false, label: "Create horizontal space for both arms" },
+    strike: { icon: "directional", anchor: "center-left", rotation: -135, mirrorWithHandedness: true, label: "Drive the racket forward and upward through contact" },
+    recover: { icon: "directional", anchor: "bottom-left", rotation: 0, mirrorWithHandedness: true, label: "Push laterally back toward recovery position" },
+  },
+  serve: {
+    set: { icon: "separation", anchor: "bottom-right", rotation: 0, mirrorWithHandedness: false, label: "Set the feet into a stable platform" },
+    start: { icon: "directional", anchor: "center-right", rotation: -45, mirrorWithHandedness: true, label: "Begin both arms together in a calm upward path" },
+    toss: { icon: "directional", anchor: "center-right", rotation: -90, mirrorWithHandedness: false, label: "Lift the tossing arm and ball upward" },
+    coil: { icon: "rotation", anchor: "center-right", rotation: 0, mirrorWithHandedness: true, label: "Coil the shoulders around a tall spine" },
+    drive: { icon: "directional", anchor: "center-right", rotation: -90, mirrorWithHandedness: false, label: "Drive upward from the legs through the racket" },
+    strike: { icon: "directional", anchor: "top-right", rotation: -60, mirrorWithHandedness: true, label: "Reach upward and slightly forward through contact" },
+    recover: { icon: "directional", anchor: "bottom-right", rotation: 90, mirrorWithHandedness: false, label: "Land downward into a balanced recovery" },
+  },
+};
+
 const mediaFor = (
   strokeId: StrokeId,
   index: number,
   phaseId: PhaseId,
   beforeCaption: string,
   afterCaption: string,
-) => ({
+): MediaSequence => ({
   id: `${strokeId}-${phaseId}`,
   mirrorSafe: true,
   frames: [
@@ -51,6 +83,7 @@ const mediaFor = (
       alt: afterCaption,
     },
   ],
+  motion: motionCues[strokeId][phaseId],
 });
 
 const stageVariants = (shape: string, contact: string, movement: string, integration: string): Record<StageId, StageVariant> => ({
@@ -403,6 +436,13 @@ export const curriculum: StrokeCurriculum[] = [forehand, backhand, serve];
 
 const gateSchema = z.object({ id: z.string(), category: z.enum(["technique", "footwork", "body", "safety"]), label: z.string(), required: z.boolean() });
 const frameSchema = z.object({ id: z.string(), src: z.string().startsWith("/media/"), width: z.number().positive(), height: z.number().positive(), caption: z.string().min(1), alt: z.string().min(1) });
+const motionSchema = z.object({
+  icon: z.enum(["directional", "rotation", "separation"]),
+  anchor: z.enum(["top-left", "top-right", "center-left", "center-right", "bottom-left", "bottom-right"]),
+  rotation: z.number().finite().min(-360).max(360),
+  mirrorWithHandedness: z.boolean(),
+  label: z.string().min(1),
+});
 const lessonSchema = z.object({
   id: z.string(), label: z.string(), cue: z.string(), intent: z.string(),
   do: z.array(z.string()).min(1), feel: z.array(z.string()).min(1), feet: z.array(z.string()).min(1), body: z.array(z.string()).min(1),
@@ -411,7 +451,7 @@ const lessonSchema = z.object({
   physical: z.object({ title: z.string(), purpose: z.string(), dosage: z.string(), rest: z.string(), effortCeiling: z.string(), regression: z.string(), progression: z.string(), stopConditions: z.string() }),
   gates: z.array(gateSchema).length(4),
   stageVariants: z.record(z.enum(["shape", "contact", "movement", "integration"]), z.object({ focus: z.string(), benchmark: z.string(), target: z.string() })),
-  media: z.object({ id: z.string(), mirrorSafe: z.boolean(), frames: z.array(frameSchema).min(2) }),
+  media: z.object({ id: z.string(), mirrorSafe: z.boolean(), frames: z.tuple([frameSchema, frameSchema]), motion: motionSchema }),
 });
 
 const curriculumSchema = z.array(z.object({ id: z.enum(["forehand", "backhand", "serve"]), label: z.string(), shortLabel: z.string(), description: z.string(), phases: z.array(lessonSchema).length(7) })).length(3);

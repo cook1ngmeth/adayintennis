@@ -1,8 +1,6 @@
 import {
   Activity,
   ArrowLeft,
-  Bookmark,
-  CalendarDays,
   ChartNoAxesColumnIncreasing,
   Check,
   ChevronRight,
@@ -11,8 +9,6 @@ import {
   Download,
   Dumbbell,
   Footprints,
-  House,
-  Info,
   Play,
   RotateCcw,
   Settings2,
@@ -32,6 +28,7 @@ import {
   type ReactNode,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import {
@@ -83,9 +80,7 @@ import type {
 const isStrokeId = (value: string | undefined): value is StrokeId => ["forehand", "backhand", "serve"].includes(value ?? "");
 const isStageId = (value: string | null): value is StageId => ["shape", "contact", "movement", "integration"].includes(value ?? "");
 
-const todayLabel = new Intl.DateTimeFormat("en", { weekday: "long", month: "long", day: "numeric" }).format(new Date());
 const shortDate = (value: string) => new Intl.DateTimeFormat("en", { month: "short", day: "numeric" }).format(new Date(value));
-const durationLabel = (duration: number) => `${duration} min`;
 
 function useProfile() {
   return useLiveQuery(async () => ({ loaded: true, profile: await db.profiles.get("primary") }), [], { loaded: false, profile: undefined });
@@ -99,29 +94,8 @@ function statusFor(progress: PhaseProgress[], strokeId: StrokeId, phaseId: Phase
   return progress.find((item) => item.strokeId === strokeId && item.phaseId === phaseId && item.stageId === stageId)?.status ?? "not_started";
 }
 
-const preferredPhaseOrder: Array<[StrokeId, PhaseId]> = [
-    ["forehand", "turn"], ["forehand", "space"], ["forehand", "strike"], ["forehand", "recover"],
-    ["backhand", "turn"], ["backhand", "space"], ["backhand", "strike"], ["backhand", "recover"],
-    ["serve", "set"], ["serve", "toss"], ["serve", "coil"], ["serve", "strike"],
-    ["forehand", "read"], ["forehand", "split"], ["forehand", "move"],
-    ["backhand", "read"], ["backhand", "split"], ["backhand", "move"],
-    ["serve", "start"], ["serve", "drive"], ["serve", "recover"],
-  ];
-
 function currentStageForStroke(progress: PhaseProgress[], strokeId: StrokeId): StageId {
   return stages.find((stage) => getStroke(strokeId).phases.some((phase) => statusFor(progress, strokeId, phase.id, stage.id) !== "consistent"))?.id ?? "integration";
-}
-
-function recommendation(progress: PhaseProgress[]) {
-  for (const stage of stages) {
-    const pending = preferredPhaseOrder.find(([stroke, phase]) => statusFor(progress, stroke, phase, stage.id) !== "consistent");
-    if (pending) {
-      const [strokeId, phaseId] = pending;
-      return { strokeId, phaseId, stroke: getStroke(strokeId), phase: getPhase(strokeId, phaseId), stageId: stage.id };
-    }
-  }
-  const [strokeId, phaseId] = preferredPhaseOrder[0];
-  return { strokeId, phaseId, stroke: getStroke(strokeId), phase: getPhase(strokeId, phaseId), stageId: "integration" as StageId };
 }
 
 class AppErrorBoundary extends Component<{ children: ReactNode }, { hasError: boolean }> {
@@ -155,15 +129,15 @@ function GuardedRoutes() {
   const location = useLocation();
   if (!state.loaded) return <LoadingScreen />;
   if (!state.profile?.onboardingComplete && location.pathname !== "/onboarding") return <Navigate to="/onboarding" replace />;
-  if (state.profile?.onboardingComplete && location.pathname === "/onboarding") return <Navigate to="/" replace />;
+  if (state.profile?.onboardingComplete && location.pathname === "/onboarding") return <Navigate to="/skills" replace />;
 
   return (
     <Routes>
       <Route path="/onboarding" element={<Onboarding />} />
       <Route element={<AppShell profile={state.profile ?? null} />}>
-        <Route index element={<Today profile={state.profile!} />} />
+        <Route index element={<Navigate to="/skills" replace />} />
         <Route path="skills" element={<Skills />} />
-        <Route path="skills/:strokeId" element={<StrokeHub profile={state.profile!} />} />
+        <Route path="skills/:strokeId" element={<StrokeRedirect />} />
         <Route path="skills/:strokeId/:phaseId" element={<PhaseDetail profile={state.profile!} />} />
         <Route path="practice/new" element={<PracticeSetup profile={state.profile!} />} />
         <Route path="progress" element={<Progress />} />
@@ -195,11 +169,12 @@ function AppShell({ profile }: { profile: Profile | null }) {
   const hideGlobalHeader = /^\/skills\/[^/]+\/[^/]+/.test(location.pathname)
     || location.pathname.startsWith("/practice/new")
     || location.pathname.startsWith("/settings/");
+  const hideBottomNav = location.pathname.startsWith("/practice/") || location.pathname.startsWith("/settings/");
   return (
     <div className="app-shell">
       <div className="app-canvas">
         {!hideGlobalHeader && <header className="app-header">
-          <Link to="/" className="wordmark" aria-label="Tennis Foundation home">TF<span>.</span></Link>
+          <Link to="/skills" className="wordmark" aria-label="Tennis Foundation skills">TF<span>.</span></Link>
           <div className="header-actions">
             {profile && <span className="handedness-label">{profile.handedness === "left" ? "Left" : "Right"}-handed</span>}
             <Link to="/settings/data" className="icon-button" aria-label="Data and app settings"><Settings2 aria-hidden="true" /></Link>
@@ -207,7 +182,7 @@ function AppShell({ profile }: { profile: Profile | null }) {
         </header>}
         <main className="page-content" id="main-content"><Outlet /></main>
         <div className="route-slot" data-path={location.pathname} />
-        <BottomNav />
+        {!hideBottomNav && <BottomNav />}
       </div>
     </div>
   );
@@ -216,8 +191,7 @@ function AppShell({ profile }: { profile: Profile | null }) {
 function BottomNav() {
   return (
     <nav className="bottom-nav" aria-label="Primary navigation">
-      <NavLink to="/" end><House aria-hidden="true" /><span>Today</span></NavLink>
-      <NavLink to="/skills"><Activity aria-hidden="true" /><span>Skills</span></NavLink>
+      <NavLink to="/skills"><Activity aria-hidden="true" /><span>Skill</span></NavLink>
       <NavLink to="/progress"><ChartNoAxesColumnIncreasing aria-hidden="true" /><span>Progress</span></NavLink>
     </nav>
   );
@@ -248,7 +222,7 @@ function Onboarding() {
       createdAt: now,
       updatedAt: now,
     });
-    navigate("/", { replace: true });
+    navigate("/skills", { replace: true });
   };
 
   return (
@@ -320,55 +294,6 @@ function Onboarding() {
   );
 }
 
-function Today({ profile }: { profile: Profile }) {
-  const progress = useProgress();
-  const sessions = useLiveQuery(() => db.sessions.orderBy("startedAt").reverse().toArray(), [], []);
-  const focus = recommendation(progress);
-  const active = sessions.find((session) => session.status === "active");
-  const pendingRecovery = sessions.find((session) => session.status === "completed" && !session.recovery && session.completedAt?.slice(0, 10) !== new Date().toISOString().slice(0, 10));
-  const focusStatus = statusFor(progress, focus.strokeId, focus.phaseId, focus.stageId);
-
-  return (
-    <div className="screen today-screen">
-      <p className="eyebrow">{todayLabel}</p>
-      <section className="cue-hero">
-        <p className="cue-meta">{focus.stroke.shortLabel} · {stageLabel(focus.strokeId, focus.stageId)}</p>
-        <h1>{focus.phase.cue}</h1>
-        <p>{focus.phase.intent}</p>
-      </section>
-
-      {pendingRecovery && <RecoveryCard session={pendingRecovery} />}
-
-      {active ? (
-        <section className="active-session-card">
-          <div><span className="status-dot" /> Session in progress</div>
-          <h2>{getPhase(active.strokeId, active.phaseId).cue}</h2>
-          <p>{getStroke(active.strokeId).shortLabel} · Step {active.currentStep + 1} of 6</p>
-          <Link className="primary-button" to={`/practice/${active.id}`}><Play aria-hidden="true" /> Resume session</Link>
-        </section>
-      ) : (
-        <Link
-          className="primary-button primary-button--large"
-          to={`/practice/new?stroke=${focus.strokeId}&phase=${focus.phaseId}&stage=${focus.stageId}`}
-        >
-          <CalendarDays aria-hidden="true" /> Start {profile.preferredDuration} min session
-        </Link>
-      )}
-
-      <section className="quiet-list" aria-label="Session preview">
-        <div className="quiet-row"><span className="round-icon"><Sparkles aria-hidden="true" /></span><div><strong>Technique</strong><span>{focus.phase.do[0]}</span></div><ChevronRight aria-hidden="true" /></div>
-        <div className="quiet-row"><span className="round-icon"><Footprints aria-hidden="true" /></span><div><strong>Feet</strong><span>{focus.phase.feet[0]}</span></div><ChevronRight aria-hidden="true" /></div>
-        <div className="quiet-row"><span className="round-icon"><Dumbbell aria-hidden="true" /></span><div><strong>Body</strong><span>{focus.phase.physical.title} · {focus.phase.physical.dosage}</span></div><ChevronRight aria-hidden="true" /></div>
-      </section>
-
-      <div className="today-footer-link">
-        <Link to={`/skills/${focus.strokeId}/${focus.phaseId}?stage=${focus.stageId}`}>See the full lesson <ChevronRight aria-hidden="true" /></Link>
-        <span className={`status-label status-label--${focusStatus}`}>{focusStatus.replace("_", " ")}</span>
-      </div>
-    </div>
-  );
-}
-
 function RecoveryCard({ session }: { session: PracticeSession }) {
   const [saving, setSaving] = useState(false);
   const phase = getPhase(session.strokeId, session.phaseId);
@@ -402,11 +327,26 @@ function ScreenHeader({ backTo, label, action }: { backTo?: string; label: strin
 
 function Skills() {
   const progress = useProgress();
+  const activeSession = useLiveQuery(() => db.sessions.where("status").equals("active").first());
   return (
     <div className="screen skills-screen">
-      <p className="eyebrow">Three foundations</p>
+      <p className="eyebrow">Skills</p>
       <h1 className="screen-title">Choose a stroke.</h1>
-      <p className="screen-intro">Every lesson is open. Your progress only changes when you practise and pass the checks.</p>
+
+      {activeSession && (
+        <section className="resume-banner" aria-label="Session in progress">
+          <div className="resume-banner__copy">
+            <span className="status-dot" aria-hidden="true" />
+            <div>
+              <strong>Session in progress</strong>
+              <span>{getStroke(activeSession.strokeId).shortLabel} · {getPhase(activeSession.strokeId, activeSession.phaseId).cue}</span>
+            </div>
+          </div>
+          <Link className="resume-banner__action" to={`/practice/${activeSession.id}`}>
+            <Play aria-hidden="true" /> Resume
+          </Link>
+        </section>
+      )}
 
       <div className="stroke-list">
         {curriculum.map((stroke, index) => {
@@ -437,123 +377,164 @@ function Skills() {
   );
 }
 
-function StrokeHub({ profile }: { profile: Profile }) {
+function StrokeRedirect() {
   const { strokeId: param } = useParams();
+  const progress = useLiveQuery(() => db.progress.toArray());
   if (!isStrokeId(param)) return <NotFound />;
+  if (!progress) return <LoadingScreen />;
   const stroke = getStroke(param);
-  const progress = useProgress();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const stageId = isStageId(searchParams.get("stage")) ? searchParams.get("stage") as StageId : "shape";
+  const stageId = currentStageForStroke(progress, stroke.id);
   const current = stroke.phases.find((phase) => statusFor(progress, stroke.id, phase.id, stageId) !== "consistent") ?? stroke.phases[0];
-
-  return (
-    <div className="screen stroke-hub">
-      <ScreenHeader backTo="/skills" label={stroke.shortLabel} action={<Bookmark className="header-symbol" aria-hidden="true" />} />
-      <section className="cue-hero cue-hero--compact">
-        <p className="cue-meta">Current focus · {stageLabel(stroke.id, stageId)}</p>
-        <h1>{current.cue}</h1>
-        <p>{stroke.description}</p>
-      </section>
-
-      <div className="stage-selector" aria-label="Proficiency stage">
-        {stages.map((stage, index) => (
-          <button
-            type="button"
-            key={stage.id}
-            className={stageId === stage.id ? "is-active" : ""}
-            onClick={() => setSearchParams({ stage: stage.id })}
-          >
-            <span>{index + 1}</span>{stroke.id === "serve" ? stage.serveLabel : stage.label}
-          </button>
-        ))}
-      </div>
-
-      <Link className="primary-button primary-button--large" to={`/practice/new?stroke=${stroke.id}&phase=${current.id}&stage=${stageId}`}>
-        <Play aria-hidden="true" /> Practise {current.label.toLowerCase()}
-      </Link>
-
-      <section className="phase-list" aria-label={`${stroke.label} phases`}>
-        {stroke.phases.map((phase, index) => {
-          const status = statusFor(progress, stroke.id, phase.id, stageId);
-          return (
-            <Link to={`/skills/${stroke.id}/${phase.id}?stage=${stageId}`} className={phase.id === current.id ? "phase-row is-current" : "phase-row"} key={phase.id}>
-              <span className="phase-number">{index + 1}</span>
-              <div><strong>{phase.label}</strong><span>{phase.cue}</span></div>
-              <span className={`status-dot status-dot--${status}`} aria-label={status.replace("_", " ")} />
-            </Link>
-          );
-        })}
-      </section>
-
-      <section className="stroke-summary-grid">
-        <div><Sparkles aria-hidden="true" /><span>Mechanics</span><strong>{current.do[0]}</strong></div>
-        <div><Footprints aria-hidden="true" /><span>Footwork</span><strong>{current.feet[0]}</strong></div>
-        <div><Dumbbell aria-hidden="true" /><span>Body</span><strong>{current.physical.title}</strong></div>
-      </section>
-      <p className="handed-note">Demonstrations are shown for a {profile.handedness}-handed player.</p>
-    </div>
-  );
+  return <Navigate to={`/skills/${stroke.id}/${current.id}?stage=${stageId}`} replace />;
 }
 
 function PhaseDetail({ profile }: { profile: Profile }) {
   const { strokeId: strokeParam, phaseId } = useParams();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const progress = useLiveQuery(() => db.progress.toArray());
   if (!isStrokeId(strokeParam)) return <NotFound />;
   const stroke = getStroke(strokeParam);
   const phase = stroke.phases.find((item) => item.id === phaseId);
   if (!phase) return <NotFound />;
-  const stageId = isStageId(searchParams.get("stage")) ? searchParams.get("stage") as StageId : "shape";
+  const requestedStage = searchParams.get("stage");
+  if (!isStageId(requestedStage) && !progress) return <LoadingScreen />;
+  const stageId = isStageId(requestedStage)
+    ? requestedStage
+    : currentStageForStroke(progress ?? [], stroke.id);
   const index = stroke.phases.findIndex((item) => item.id === phase.id);
+  const techniqueGate = phase.gates.find((gate) => gate.category === "technique")?.label ?? phase.do[0];
+  const bodyGate = phase.gates.find((gate) => gate.category === "body")?.label ?? phase.physical.title;
 
   return (
-    <div className="screen phase-detail">
-      <ScreenHeader backTo={`/skills/${stroke.id}?stage=${stageId}`} label={`${stroke.shortLabel} · Phase ${index + 1} of 7`} action={<Bookmark className="header-symbol" aria-hidden="true" />} />
-      <section className="cue-hero cue-hero--lesson">
-        <p className="cue-meta">{stageLabel(stroke.id, stageId)} · {phase.label}</p>
+    <div className="screen phase-detail phase-detail--compact">
+      <ScreenHeader
+        backTo="/skills"
+        label="Skill"
+        action={<Link to="/settings/data" className="icon-button" aria-label="Data and app settings"><Settings2 aria-hidden="true" /></Link>}
+      />
+
+      <section className="cue-hero cue-hero--lesson compact-lesson-hero">
+        <div className="lesson-meta-row">
+          <p className="cue-meta">{stroke.shortLabel.toUpperCase()} · PHASE {index + 1} OF 7</p>
+          <label className="compact-stage-select">
+            <span className="sr-only">Proficiency stage</span>
+            <select
+              aria-label="Proficiency stage"
+              value={stageId}
+              onChange={(event) => setSearchParams({ stage: event.target.value })}
+            >
+              {stages.map((stage) => (
+                <option value={stage.id} key={stage.id}>
+                  {stroke.id === "serve" ? stage.serveLabel : stage.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
         <h1>{phase.cue}</h1>
-        <p>{phase.intent}</p>
       </section>
 
-      <PhaseRail strokeId={stroke.id} activeIndex={index} />
+      <PhaseRail strokeId={stroke.id} activeIndex={index} stageId={stageId} />
       <MediaSequence sequence={phase.media} handedness={profile.handedness} />
 
-      <section className="lesson-sections">
-        <LessonDetails label="Do" icon={<Sparkles aria-hidden="true" />} summary={phase.do[0]} items={phase.do} open />
-        <LessonDetails label="Feel" icon={<Info aria-hidden="true" />} summary={phase.feel[0]} items={phase.feel} />
-        <LessonDetails label="Feet" icon={<Footprints aria-hidden="true" />} summary={phase.feet[0]} items={phase.feet} />
-        <LessonDetails label="Body" icon={<Dumbbell aria-hidden="true" />} summary={`${phase.physical.title} · ${phase.physical.dosage}`} items={[phase.physical.purpose, `Easier: ${phase.physical.regression}`, `Harder: ${phase.physical.progression}`, phase.physical.stopConditions]} />
-        <LessonDetails label="Pass" icon={<ShieldCheck aria-hidden="true" />} summary={phase.stageVariants[stageId].target} items={[phase.stageVariants[stageId].benchmark, ...phase.gates.map((gate) => gate.label)]} />
-        <LessonDetails label="Common fixes" icon={<CircleAlert aria-hidden="true" />} summary={phase.commonErrors[0].error} items={phase.commonErrors.map((item) => `${item.error} — ${item.correction}`)} />
+      <section className="lesson-summary-rows" aria-label="Lesson essentials">
+        <div className="lesson-summary-row">
+          <span className="round-icon"><Sparkles aria-hidden="true" /></span>
+          <div><strong>Technique</strong><span>{techniqueGate}</span></div>
+        </div>
+        <div className="lesson-summary-row">
+          <span className="round-icon"><Dumbbell aria-hidden="true" /></span>
+          <div><strong>Body</strong><span>{bodyGate}</span></div>
+        </div>
       </section>
 
-      <div className="sticky-action">
-        <Link className="primary-button primary-button--large" to={`/practice/new?stroke=${stroke.id}&phase=${phase.id}&stage=${stageId}`}>
-          <Play aria-hidden="true" /> Practice this phase
-        </Link>
-      </div>
+      <Link className="primary-button primary-button--large lesson-session-cta" to={`/practice/new?stroke=${stroke.id}&phase=${phase.id}&stage=${stageId}`}>
+        <Play aria-hidden="true" /> Start {profile.preferredDuration} min session
+      </Link>
+
+      <details className="lesson-all-details">
+        <summary>See all {stroke.shortLabel.toLowerCase()} details <ChevronRight aria-hidden="true" /></summary>
+        <div className="lesson-all-details__content">
+          <section className="lesson-movement-captions">
+            <h2>Movement</h2>
+            <ol>{phase.media.frames.map((frame) => <li key={frame.id}>{frame.caption}</li>)}</ol>
+          </section>
+          <section>
+            <h2>Intent</h2>
+            <p>{phase.intent}</p>
+            <ul>{phase.do.map((item) => <li key={item}>{item}</li>)}</ul>
+          </section>
+          <section>
+            <h2>Feel</h2>
+            <ul>{phase.feel.map((item) => <li key={item}>{item}</li>)}</ul>
+          </section>
+          <section>
+            <h2>Feet</h2>
+            <ul>{phase.feet.map((item) => <li key={item}>{item}</li>)}</ul>
+          </section>
+          <section>
+            <h2>Body · {phase.physical.title}</h2>
+            <ul>{phase.body.map((item) => <li key={item}>{item}</li>)}</ul>
+            <p>{phase.physical.purpose}</p>
+            <dl>
+              <div><dt>Dose</dt><dd>{phase.physical.dosage}</dd></div>
+              <div><dt>Rest</dt><dd>{phase.physical.rest}</dd></div>
+              <div><dt>Effort</dt><dd>{phase.physical.effortCeiling}</dd></div>
+              <div><dt>Easier</dt><dd>{phase.physical.regression}</dd></div>
+              <div><dt>Harder</dt><dd>{phase.physical.progression}</dd></div>
+            </dl>
+          </section>
+          <section>
+            <h2>Drill · {phase.drill.title}</h2>
+            <p>{phase.drill.setup}</p>
+            <dl>
+              <div><dt>Dose</dt><dd>{phase.drill.dose}</dd></div>
+              <div><dt>Easier</dt><dd>{phase.drill.regression}</dd></div>
+              <div><dt>Harder</dt><dd>{phase.drill.progression}</dd></div>
+            </dl>
+          </section>
+          <section>
+            <h2>Pass</h2>
+            <p>{phase.stageVariants[stageId].target}</p>
+            <p>{phase.stageVariants[stageId].benchmark}</p>
+            <ul>{phase.gates.map((gate) => <li key={gate.id}>{gate.label}</li>)}</ul>
+          </section>
+          <section>
+            <h2>Common fixes</h2>
+            <ul>{phase.commonErrors.map((item) => <li key={item.error}><strong>{item.error}</strong> — {item.correction}</li>)}</ul>
+          </section>
+          <div className="stop-note"><CircleAlert aria-hidden="true" /><span>{phase.physical.stopConditions}</span></div>
+        </div>
+      </details>
     </div>
   );
 }
 
-function PhaseRail({ strokeId, activeIndex }: { strokeId: StrokeId; activeIndex: number }) {
+function PhaseRail({ strokeId, activeIndex, stageId }: { strokeId: StrokeId; activeIndex: number; stageId: StageId }) {
   const stroke = getStroke(strokeId);
+  const railRef = useRef<HTMLOListElement>(null);
+
+  useEffect(() => {
+    const rail = railRef.current;
+    const current = rail?.querySelector<HTMLElement>('[aria-current="step"]');
+    if (!rail || !current) return;
+    const centeredLeft = current.offsetLeft - ((rail.clientWidth - current.offsetWidth) / 2);
+    rail.scrollTo({ left: Math.max(0, centeredLeft), behavior: "auto" });
+  }, [activeIndex, stageId, strokeId]);
+
   return (
-    <ol className="phase-rail" aria-label={`Phase ${activeIndex + 1} of 7`}>
+    <ol className="phase-rail" aria-label={`Phase ${activeIndex + 1} of 7`} ref={railRef}>
       {stroke.phases.map((phase, index) => (
-        <li className={index === activeIndex ? "is-active" : index < activeIndex ? "is-past" : ""} key={phase.id}>
-          <span>{index + 1}</span><small>{phase.label}</small>
+        <li className={index === activeIndex ? "is-active" : ""} key={phase.id}>
+          <Link
+            to={`/skills/${stroke.id}/${phase.id}?stage=${stageId}`}
+            aria-current={index === activeIndex ? "step" : undefined}
+          >
+            <span>{index + 1}</span><small>{phase.label}</small>
+          </Link>
         </li>
       ))}
     </ol>
-  );
-}
-
-function LessonDetails({ label, icon, summary, items, open = false }: { label: string; icon: ReactNode; summary: string; items: string[]; open?: boolean }) {
-  return (
-    <details className="lesson-detail" open={open}>
-      <summary><span className="round-icon">{icon}</span><div><strong>{label}</strong><span>{summary}</span></div><ChevronRight aria-hidden="true" /></summary>
-      <ul>{items.map((item, index) => <li key={`${label}-${index}`}>{item}</li>)}</ul>
-    </details>
   );
 }
 
@@ -743,7 +724,7 @@ function SessionRunner({ profile }: { profile: Profile }) {
   return (
     <main className="session-runner">
       <header className="session-header">
-        <button className="icon-button" onClick={() => navigate("/")} aria-label="Close session"><X aria-hidden="true" /></button>
+        <button className="icon-button" onClick={() => navigate("/skills")} aria-label="Close session"><X aria-hidden="true" /></button>
         <div><span>Step {index + 1} of {steps.length}</span><strong>{mins}:{secs}</strong></div>
         <span className="session-stroke">{getStroke(session.strokeId).shortLabel}</span>
       </header>
@@ -806,7 +787,7 @@ function SessionComplete({ session }: { session: PracticeSession }) {
       </div>
       <div className="completion-actions">
         <Link className="primary-button primary-button--large" to="/progress">View progress <ChevronRight aria-hidden="true" /></Link>
-        <Link className="text-button" to="/">Back to Today</Link>
+        <Link className="text-button" to="/skills">Back to Skill</Link>
       </div>
     </main>
   );
@@ -817,6 +798,10 @@ function Progress() {
   const sessions = useLiveQuery(() => db.sessions.where("status").equals("completed").reverse().sortBy("completedAt"), [], []);
   const totalLoad = sessions.reduce((sum, session) => sum + (session.load ?? 0), 0);
   const recent = [...sessions].sort((a, b) => (b.completedAt ?? "").localeCompare(a.completedAt ?? "")).slice(0, 8);
+  const today = new Date().toISOString().slice(0, 10);
+  const pendingRecovery = [...sessions]
+    .filter((session) => !session.recovery && session.completedAt?.slice(0, 10) !== today)
+    .sort((a, b) => (b.completedAt ?? "").localeCompare(a.completedAt ?? ""))[0];
   const week = useMemo(() => Array.from({ length: 7 }, (_, offset) => {
     const date = new Date();
     date.setHours(0, 0, 0, 0);
@@ -829,9 +814,10 @@ function Progress() {
 
   return (
     <div className="screen progress-screen">
-      <p className="eyebrow">Your foundation</p>
-      <h1 className="screen-title">Repeatable beats rushed.</h1>
-      <p className="screen-intro">Ready means one successful day. Consistent means another successful day plus acceptable recovery.</p>
+      <h1 className="screen-title">Progress</h1>
+      <p className="progress-legend"><strong>Ready</strong> one pass <span aria-hidden="true">·</span> <strong>Consistent</strong> repeat + baseline recovery</p>
+
+      {pendingRecovery && <RecoveryCard session={pendingRecovery} />}
 
       <section className="metric-pair metric-pair--surface">
         <div><span>Sessions</span><strong>{sessions.length}</strong><small>completed</small></div>
@@ -945,7 +931,7 @@ function DataSettings() {
 
   return (
     <div className="screen settings-screen">
-      <ScreenHeader backTo="/" label="Data & app" />
+      <ScreenHeader backTo="/skills" label="Data & app" />
       <section className="cue-hero cue-hero--compact">
         <p className="cue-meta">Local-first</p>
         <h1>Your work stays on this device.</h1>
@@ -1007,7 +993,7 @@ function NotFound() {
     <main className="not-found">
       <p className="eyebrow">Out of bounds</p>
       <h1>That page is not on this court.</h1>
-      <Link className="primary-button" to="/">Return to Today</Link>
+      <Link className="primary-button" to="/skills">Return to Skill</Link>
     </main>
   );
 }

@@ -1,73 +1,98 @@
-import { ChevronLeft, ChevronRight, ImageOff } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import type { Handedness, MediaSequence as MediaSequenceType } from "../types";
+import { ArrowRight, ImageOff, MoveHorizontal, RotateCcw, type LucideIcon } from "lucide-react";
+import { useEffect, useState } from "react";
+import type { Handedness, MediaSequence as MediaSequenceType, MotionCueAnchor, MotionCueIcon } from "../types";
 
 interface Props {
   sequence: MediaSequenceType;
   handedness: Handedness;
 }
 
+const motionIcons: Record<MotionCueIcon, LucideIcon> = {
+  directional: ArrowRight,
+  rotation: RotateCcw,
+  separation: MoveHorizontal,
+};
+
+const mirroredAnchor: Record<MotionCueAnchor, MotionCueAnchor> = {
+  "top-left": "top-right",
+  "top-right": "top-left",
+  "center-left": "center-right",
+  "center-right": "center-left",
+  "bottom-left": "bottom-right",
+  "bottom-right": "bottom-left",
+};
+
 export function MediaSequence({ sequence, handedness }: Props) {
-  const [index, setIndex] = useState(0);
-  const [failed, setFailed] = useState(false);
-  const figureRef = useRef<HTMLElement>(null);
-  const frame = sequence.frames[index];
+  const [failedFrames, setFailedFrames] = useState<[boolean, boolean]>([false, false]);
+  const mirrorImages = handedness === "left" && sequence.mirrorSafe;
+  const mirrorMotion = handedness === "left" && sequence.motion.mirrorWithHandedness;
+  const motionAnchor = mirrorMotion ? mirroredAnchor[sequence.motion.anchor] : sequence.motion.anchor;
+  const MotionIcon = motionIcons[sequence.motion.icon];
 
   useEffect(() => {
-    setIndex(0);
-    setFailed(false);
+    setFailedFrames([false, false]);
   }, [sequence.id]);
 
-  const go = (next: number) => {
-    const bounded = Math.min(sequence.frames.length - 1, Math.max(0, next));
-    setIndex(bounded);
-    setFailed(false);
-    requestAnimationFrame(() => figureRef.current?.focus());
+  const markFailed = (index: 0 | 1) => {
+    setFailedFrames((current) => index === 0 ? [true, current[1]] : [current[0], true]);
   };
 
   return (
-    <section
-      className="media-sequence"
-      aria-label={`Instructional sequence, ${sequence.frames.length} frames`}
-      onKeyDown={(event) => {
-        if (event.key === "ArrowLeft") go(index - 1);
-        if (event.key === "ArrowRight") go(index + 1);
-      }}
-    >
+    <section className="media-sequence" aria-label="Two-frame instructional movement">
       <ol className="media-sequence__list">
-        <li>
-          <figure ref={figureRef} tabIndex={-1} className="media-frame">
-            <div className="media-frame__image-wrap">
-              {!failed ? (
-                <img
-                  className={handedness === "left" && sequence.mirrorSafe ? "is-mirrored" : undefined}
-                  src={frame.src}
-                  width={frame.width}
-                  height={frame.height}
-                  alt={frame.alt}
-                  onError={() => setFailed(true)}
-                />
-              ) : (
-                <div className="media-frame__fallback" role="img" aria-label="Image unavailable">
-                  <ImageOff aria-hidden="true" />
-                  <span>The demonstration image is unavailable. Follow the complete instruction below.</span>
-                </div>
-              )}
-            </div>
-            <figcaption>{frame.caption}</figcaption>
-          </figure>
-        </li>
-      </ol>
+        {sequence.frames.map((frame, index) => {
+          const frameIndex = index as 0 | 1;
+          const failed = failedFrames[frameIndex];
 
-      <div className="media-sequence__controls">
-        <button type="button" className="icon-button" onClick={() => go(index - 1)} disabled={index === 0} aria-label="Previous frame">
-          <ChevronLeft aria-hidden="true" />
-        </button>
-        <span aria-live="polite">Frame {index + 1} of {sequence.frames.length}</span>
-        <button type="button" className="icon-button" onClick={() => go(index + 1)} disabled={index === sequence.frames.length - 1} aria-label="Next frame">
-          <ChevronRight aria-hidden="true" />
-        </button>
-      </div>
+          return (
+            <li key={frame.id}>
+              <figure className={`media-frame${frameIndex === 1 ? " media-frame--motion" : ""}`}>
+                <div className="media-frame__image-wrap">
+                  {!failed ? (
+                    <img
+                      className={mirrorImages ? "is-mirrored" : undefined}
+                      src={frame.src}
+                      width={frame.width}
+                      height={frame.height}
+                      alt={frame.alt}
+                      onError={() => markFailed(frameIndex)}
+                    />
+                  ) : (
+                    <div
+                      className="media-frame__fallback"
+                      role="img"
+                      aria-label={`Frame ${frameIndex + 1} image unavailable`}
+                    >
+                      <ImageOff aria-hidden="true" />
+                      <span>Image unavailable. Follow the complete instruction below.</span>
+                    </div>
+                  )}
+
+                  {frameIndex === 1 && !failed && (
+                    <div
+                      className="media-frame__motion"
+                      data-anchor={motionAnchor}
+                      data-mirrored={mirrorMotion ? "true" : "false"}
+                      data-rotation={sequence.motion.rotation}
+                      role="img"
+                      aria-label={sequence.motion.label}
+                    >
+                      <MotionIcon
+                        className="media-frame__motion-icon"
+                        aria-hidden="true"
+                        style={{
+                          transform: `${mirrorMotion ? "scaleX(-1) " : ""}rotate(${sequence.motion.rotation}deg)`,
+                        }}
+                      />
+                    </div>
+                  )}
+                </div>
+                <figcaption className="sr-only">{frame.caption}</figcaption>
+              </figure>
+            </li>
+          );
+        })}
+      </ol>
     </section>
   );
 }
