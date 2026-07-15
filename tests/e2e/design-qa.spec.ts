@@ -22,6 +22,16 @@ async function openTurnLesson(page: Page) {
   await page.evaluate(() => window.scrollTo(0, 0));
 }
 
+async function openExerciseLibrary(page: Page) {
+  await page.goto("/skills/forehand/exercises?stage=shape");
+  await expect(page.getByRole("heading", { name: "Forehand exercises" })).toBeVisible();
+  const rows = page.locator("details[data-exercise-key]");
+  await expect(rows).toHaveCount(14);
+  await rows.nth(0).locator("summary").click();
+  await expect(rows.nth(0)).toHaveAttribute("open", "");
+  await page.evaluate(() => window.scrollTo(0, 0));
+}
+
 test("captures the selected compact Turn early lesson at 390x844", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "mobile-chromium", "One normalized Chromium capture is the visual source of truth.");
   const consoleErrors: string[] = [];
@@ -40,6 +50,7 @@ test("captures the selected compact Turn early lesson at 390x844", async ({ page
 });
 
 test("lesson remains contained at target widths, landscape, and 200 percent zoom", async ({ page }, testInfo) => {
+  test.setTimeout(60_000);
   await onboard(page);
   await mkdir("output/playwright", { recursive: true });
 
@@ -60,4 +71,47 @@ test("lesson remains contained at target widths, landscape, and 200 percent zoom
   await openTurnLesson(page);
   await page.evaluate(() => { document.body.style.zoom = "2"; });
   expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth), "200% zoom should not overflow the document").toBe(false);
+});
+
+test("open exercise library remains contained and reachable at target widths", async ({ page }, testInfo) => {
+  test.setTimeout(60_000);
+  await onboard(page);
+  await mkdir("output/playwright", { recursive: true });
+
+  for (const [width, height] of [[320, 700], [390, 844], [768, 1024], [1024, 768], [844, 390]] as const) {
+    await page.setViewportSize({ width, height });
+    await openExerciseLibrary(page);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth), `${width}x${height} library should not overflow`).toBe(false);
+
+    const rows = page.locator("details[data-exercise-key]");
+    const lastRow = rows.nth(13);
+    await lastRow.scrollIntoViewIfNeeded();
+    await expect(lastRow).toBeVisible();
+
+    if (width === 390 && height === 844 && testInfo.project.name === "mobile-chromium") {
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.screenshot({
+        path: "output/playwright/implementation-exercise-library-open.png",
+        fullPage: false,
+        scale: "css",
+      });
+    }
+  }
+
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await openExerciseLibrary(page);
+  await page.evaluate(() => { document.body.style.zoom = "2"; });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth), "200% zoom library should not overflow").toBe(false);
+});
+
+test("learning controls remain legible in forced colors and reduced motion", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "mobile-chromium", "Forced-colors rendering is normalized in Chromium.");
+  await page.emulateMedia({ forcedColors: "active", reducedMotion: "reduce" });
+  await onboard(page);
+  await openTurnLesson(page);
+
+  await expect(page.getByRole("combobox", { name: "Proficiency stage" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "View all 14 exercises" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Start 40 min session/ })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
 });
