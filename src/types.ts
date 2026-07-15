@@ -64,10 +64,29 @@ export interface MediaFrame {
   alt: string;
 }
 
+export type MotionCueIcon = "directional" | "rotation" | "separation";
+
+export type MotionCueAnchor =
+  | "top-left"
+  | "top-right"
+  | "center-left"
+  | "center-right"
+  | "bottom-left"
+  | "bottom-right";
+
+export interface MotionCue {
+  icon: MotionCueIcon;
+  anchor: MotionCueAnchor;
+  rotation: number;
+  mirrorWithHandedness: boolean;
+  label: string;
+}
+
 export interface MediaSequence {
   id: string;
   mirrorSafe: boolean;
-  frames: MediaFrame[];
+  frames: [MediaFrame, MediaFrame];
+  motion: MotionCue;
 }
 
 export interface StageVariant {

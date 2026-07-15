@@ -1,62 +1,58 @@
-# Design QA — Tennis Foundation lesson
+# Design QA - Compact Skill lesson
 
 ## Comparison target
 
-- Source visual truth: generated concept reviewed during implementation; not stored in the public repository
+- Selected reference: `assets-source/compact-skill-reference.png`
 - Browser-rendered implementation: `output/playwright/implementation-turn-early.png`
 - Normalized side-by-side evidence: `output/playwright/design-comparison.png`
-- Viewport: 390 × 844 CSS pixels, mobile Chromium, device scale normalized to 1 for comparison
-- State: completed default onboarding, right-handed profile, Forehand → Shape → Turn, frame 1 of 2, page at scroll origin
+- Viewport: 390 x 844 CSS pixels, mobile Chromium, device scale 1
+- State: completed default onboarding, right-handed profile, Forehand -> Shape -> Turn, both movement frames visible, page at scroll origin
 
 ## Full-view comparison evidence
 
-The combined image was opened and reviewed as one comparison input. The implementation preserves the selected design's warm canvas, spacious single-column composition, thin-line header, oversized imperative cue, seven-phase rail, unbranded athlete photography, restrained iconography, and fixed three-item bottom navigation. The green source accents are consistently mapped to the approved clay tokens.
+The source and implementation were opened separately, then opened again as one normalized comparison image. The final implementation retains the reference hierarchy: compact header controls, phase metadata, an oversized imperative cue, a horizontal seven-step rail, a two-frame movement demonstration, Technique and Body summaries, one dominant session action, a collapsed detail action, and persistent bottom navigation.
 
-The implementation intentionally uses one visible figure with explicit Previous/Next controls instead of the source's two-up still. This follows the product requirement for an ordered, keyboard-operable sequence with frame count and no autoplay. It also adds the required one-sentence intent before progressive disclosure, so the above-the-fold vertical density is slightly greater than the source. Those are product constraints rather than fidelity drift.
+The deliberate differences are required by the approved redesign: clay orange replaces green, the compact stage selector is visible, the movement panels are square, the arrow appears only over frame two, and the bottom navigation contains only Skill and Progress. The production settings control replaces the reference bookmark so every visible header control performs a real action.
 
 ## Required fidelity surfaces
 
-- Fonts and typography: locally hosted Manrope Variable produces the same geometric, low-contrast character as the source. Display, metadata, caption, and navigation weights remain optically distinct; wrapping is controlled at 320–1024 px and at the 200% zoom check.
-- Spacing and layout rhythm: 24 px mobile gutters, generous cue spacing, the phase-rail rhythm, 8 px radii, thin rules, and the 480 px reading measure match the source grammar. No gradients or shadows were introduced. Responsive checks passed at 320×700, 390×844, 768×1024, 1024×768, and 844×390.
-- Colors and visual tokens: canvas `#FBFAF7`, text `#242424`, muted `#6A6A6A`, line `#E4E4E1`, clay `#CC4E0E`, strong clay `#AB3D16`, and soft clay `#FCF4EF` are consistently applied. The stronger accent is used for normal-size text and button contrast.
-- Image quality and asset fidelity: the original generated 4:3 athlete frames are sharp at the rendered size, use neutral clothing/court treatment, contain no branding, and retain a natural crop. No placeholder, CSS art, handcrafted SVG, emoji, or celebrity likeness substitutes are present.
-- Copy and content: the imperative cue and short intent stand alone without historical or event branding. Phase labels, caption, and practice language are concise and beginner-oriented. The longer mechanics remain behind progressive disclosure.
-- Icons and controls: Lucide icons share one stroke family and align to 44×44 minimum targets. The phase carousel has visible direction controls, a textual frame count, focus treatment, and arrow-key support.
+- Typography: locally hosted Manrope Variable preserves the reference's geometric feel. The cue is 48-64 px with an 800 weight, concise supporting copy, and a clear meta/cue contrast.
+- Spacing: 20 px mobile gutters, reduced vertical gaps, 64 px summary rows, an 8 px media radius, thin dividers, and one 480 px maximum reading column create the requested denser presentation without shrinking primary targets below 44 x 44 px.
+- Color: canvas `#FBFAF7`, text `#242424`, muted `#6A6A6A`, border `#E4E4E1`, clay `#CC4E0E`, accessible action `#AB3D16`, and soft clay `#FCF4EF` are applied consistently. No gradient, shadow, dark mode, or extra decorative color was introduced.
+- Seven-step rail: all seven phases are links, only the selected phase is filled, `aria-current="step"` marks it semantically, and the rail alone scrolls and centers the selected step at narrow widths.
+- Movement media: exactly two existing stills render simultaneously with a narrow divider and shared radius. Athlete, racket, and relevant movement area remain visible in the square crop. One phase-specific white Lucide cue is over frame two only. Captions remain screen-reader accessible and are visible inside the expanded details.
+- Handedness: both frames mirror for left-handed profiles. Directional and rotational cues mirror with them; vertical cues retain their direction.
+- Compact content: Technique and Body use required gate summaries. Intent, Feel, Feet, body dose, drill, benchmark, corrections, captions, and stop guidance remain complete inside one disclosure.
 
-## Focused-region comparison
+## Responsive and browser review
 
-A separate crop was not needed: at the normalized 390×844 comparison, the header typography, hero hierarchy, rail spacing, image crop, caption, carousel controls, and bottom navigation are all legible. Automated component and browser checks supplement the full view for focus, target size, semantics, overflow, left-handed mirroring, and reduced-motion behavior.
+- Mobile Chromium functional suite: 9 passed, including online/offline root redirects, deep links, cached media, all 21 phase routes, stage persistence, independent media fallback, handedness, session resume/completion, progress, accessibility, and export-clear-import.
+- Mobile WebKit functional suite: 8 passed; the offline service-worker case remains intentionally skipped because Playwright WebKit on Windows does not expose reliable offline controls.
+- Visual/responsive suite: Chromium capture plus 320, 390, 768, 1024, landscape, and 200% zoom checks passed; the corresponding WebKit responsive checks passed.
+- No serious or critical Axe violations were reported. The document does not overflow horizontally; only the phase rail scrolls when required.
+- Console errors in the final normalized capture: none.
 
-## Findings
-
-- No actionable P0, P1, or P2 visual mismatch remains.
-- [P3] The primary practice action sits later in the scroll than in the compact source mock because the production lesson includes an accessible carousel, explanatory intent, and progressive detail rows. It remains the only major action and is presented in normal document flow so it cannot obscure lesson controls.
-
-## Comparison history
+## Findings and fixes
 
 ### Iteration 1
 
-- Earlier finding: [P1, accessibility/layout] the sticky practice action partially obscured the carousel's Next control at the 390×844 viewport. Axe reported a serious target-size failure because only 44×8.4 px of the control remained unobscured.
-- Fix made: removed sticky overlay positioning and returned the action to normal document flow in `src/styles.css`.
-- Post-fix evidence: `output/playwright/design-comparison.png`; the carousel controls and caption are fully visible with clear separation from the bottom navigation. The rerun reports zero critical/serious Axe violations and no horizontal overflow in mobile Chromium or WebKit.
+- [P1, interaction] The reference bookmark had no product behavior in scope. A static copy would create a fake control. It was replaced with the existing Data and app settings utility.
+- [P1, responsive structure] Legacy rail selectors targeted non-linked phase elements and could not express the new canonical links correctly. They were replaced with link-aware 44 px targets, rail-only overflow, snapping, and active-step centering.
+- [P1, session verification] A browser test retried a removed Next button after reaching the evidence step. The flow was made deterministic with the exact five transitions and now passes without retry.
+- [P2, browser typography] The display cue used a fractional variable weight. It was normalized to 800 for more consistent emphasis across Chromium and WebKit.
 
-## Browser verification
+### Final comparison
 
-- Primary interactions tested: onboarding, all three stroke routes, phase carousel, left-handed mirroring, session start/resume/finish, gate evidence, progress, offline deep link/media, and export → clear → replace import.
-- Responsive states tested: 320, 390, 768, and 1024 px widths; portrait and landscape; 200% zoom containment.
-- Console errors checked in the browser-rendered capture: none.
-- Mobile engines: Chromium and WebKit.
+- No actionable P0, P1, or P2 visual mismatch remains.
+- The compact square media and stage selector make the implementation denser than the reference, as explicitly required by the approved plan.
+- Landscape keeps the two-tab navigation persistent; bottom page padding ensures every lesson element remains reachable while scrolling.
 
-## Implementation checklist
+## Release checklist
 
-- [x] Match the selected visual grammar and clay color system.
-- [x] Remove the obscuring sticky-action behavior.
-- [x] Re-capture at the same mobile state and viewport.
-- [x] Re-run accessibility, responsive, interaction, and offline checks.
-- [x] Confirm no actionable P0/P1/P2 findings remain.
-
-## Follow-up polish
-
-- Consider a future non-obscuring contextual practice shortcut after real-user scroll-depth testing; it is not required for v1 acceptance.
+- [x] Reference and implementation inspected in the same comparison input.
+- [x] Compact Skill hierarchy and two-tab navigation match the approved target.
+- [x] Two-up media, second-frame movement cue, fallback, captions, and mirroring verified.
+- [x] Responsive, zoom, accessibility, offline Chromium, and WebKit functional checks completed.
+- [x] Final browser capture regenerated after the last typography adjustment.
 
 final result: passed

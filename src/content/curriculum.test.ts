@@ -11,14 +11,32 @@ describe("curriculum contract", () => {
 
   it("keeps media and gate identifiers unique and complete", () => {
     const mediaIds = curriculum.flatMap((stroke) => stroke.phases.map((phase) => phase.media.id));
+    const motionLabels = curriculum.flatMap((stroke) => stroke.phases.map((phase) => phase.media.motion.label));
     expect(new Set(mediaIds).size).toBe(21);
+    expect(motionLabels).toHaveLength(21);
     for (const stroke of curriculum) {
       for (const phase of stroke.phases) {
         expect(phase.media.frames).toHaveLength(2);
         expect(phase.media.frames.every((frame) => frame.src.startsWith(`/media/${stroke.id}/`))).toBe(true);
+        expect(["directional", "rotation", "separation"]).toContain(phase.media.motion.icon);
+        expect(["top-left", "top-right", "center-left", "center-right", "bottom-left", "bottom-right"]).toContain(phase.media.motion.anchor);
+        expect(Number.isFinite(phase.media.motion.rotation)).toBe(true);
+        expect(phase.media.motion.label.length).toBeGreaterThan(0);
         expect(phase.gates.map((gate) => gate.category)).toEqual(["technique", "footwork", "body", "safety"]);
         expect(Object.keys(phase.stageVariants)).toEqual(["shape", "contact", "movement", "integration"]);
       }
+    }
+  });
+
+  it("keeps vertical movement cues unchanged when handedness is mirrored", () => {
+    for (const stroke of curriculum) {
+      const split = stroke.phases.find((phase) => phase.id === "split");
+      if (split) expect(split.media.motion.mirrorWithHandedness).toBe(false);
+    }
+
+    for (const phaseId of ["toss", "drive", "recover"] as const) {
+      const phase = curriculum[2].phases.find((item) => item.id === phaseId)!;
+      expect(phase.media.motion.mirrorWithHandedness).toBe(false);
     }
   });
 });
