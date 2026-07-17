@@ -67,6 +67,12 @@ test("all three strokes expose canonical seven-phase links and preserve stage ch
       await phaseLink.click();
       await expect(page).toHaveURL(new RegExp(`/skills/${strokeId}/${phaseId}\\?stage=contact$`));
       await expect(page.locator('.phase-rail a[aria-current="step"]')).toHaveAttribute("href", canonicalPath);
+      await expect(page.locator(".media-frame img")).toHaveCount(2);
+      await expect.poll(() => page.locator(".media-frame img").evaluateAll((images) => images.every((image) => {
+        const frame = image as HTMLImageElement;
+        return frame.complete && frame.naturalWidth === 1024 && frame.naturalHeight === 768;
+      }))).toBe(true);
+      await expect(page.locator(".media-frame__motion")).toHaveCount(1);
     }
 
     await page.reload();

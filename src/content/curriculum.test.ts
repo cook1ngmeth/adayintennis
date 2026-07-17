@@ -39,4 +39,17 @@ describe("curriculum contract", () => {
       expect(phase.media.motion.mirrorWithHandedness).toBe(false);
     }
   });
+
+  it("points right-handed groundstroke cues toward the visible stroke and recovery directions", () => {
+    const forehand = curriculum.find((stroke) => stroke.id === "forehand")!;
+    const backhand = curriculum.find((stroke) => stroke.id === "backhand")!;
+
+    expect(forehand.phases.find((phase) => phase.id === "read")!.media.motion).toMatchObject({ anchor: "top-right", rotation: 180, mirrorWithHandedness: true });
+    expect(forehand.phases.find((phase) => phase.id === "move")!.media.motion).toMatchObject({ anchor: "top-right", rotation: 180, mirrorWithHandedness: true });
+    expect(forehand.phases.find((phase) => phase.id === "recover")!.media.motion).toMatchObject({ anchor: "bottom-right", rotation: 0, mirrorWithHandedness: true });
+
+    expect(backhand.phases.find((phase) => phase.id === "read")!.media.motion).toMatchObject({ anchor: "top-left", rotation: 0, mirrorWithHandedness: true });
+    expect(backhand.phases.find((phase) => phase.id === "move")!.media.motion).toMatchObject({ anchor: "top-left", rotation: 0, mirrorWithHandedness: true });
+    expect(backhand.phases.find((phase) => phase.id === "recover")!.media.motion).toMatchObject({ anchor: "bottom-left", rotation: 180, mirrorWithHandedness: true });
+  });
 });
