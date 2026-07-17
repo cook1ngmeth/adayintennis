@@ -46,6 +46,15 @@ describe("MediaSequence", () => {
     expect(motion.querySelector("svg")).toHaveStyle({ transform: "rotate(-90deg)" });
   });
 
+  it("mirrors a leftward forehand move into a rightward left-handed move", () => {
+    const { container } = render(<MediaSequence sequence={getPhase("forehand", "move").media} handedness="left" />);
+    const motion = within(container).getByRole("img", { name: "Move laterally toward the forehand contact area" });
+
+    expect(motion).toHaveAttribute("data-mirrored", "true");
+    expect(motion).toHaveAttribute("data-anchor", "top-left");
+    expect(motion.querySelector("svg")).toHaveStyle({ transform: "scaleX(-1) rotate(180deg)" });
+  });
+
   it("falls back each failed image independently and keeps its caption accessible", () => {
     const sequence = getPhase("backhand", "space").media;
     const { container } = render(<MediaSequence sequence={sequence} handedness="right" />);

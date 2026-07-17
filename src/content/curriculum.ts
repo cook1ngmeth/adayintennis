@@ -28,22 +28,22 @@ const keyframes: Record<StrokeId, string[]> = {
 
 const motionCues: Record<StrokeId, Record<string, MotionCue>> = {
   forehand: {
-    read: { icon: "directional", anchor: "top-right", rotation: 0, mirrorWithHandedness: true, label: "Follow the incoming ball toward the forehand side" },
+    read: { icon: "directional", anchor: "top-right", rotation: 180, mirrorWithHandedness: true, label: "Follow the incoming ball toward the forehand side" },
     split: { icon: "directional", anchor: "center-right", rotation: 90, mirrorWithHandedness: false, label: "Lower into a balanced split-step landing" },
     turn: { icon: "rotation", anchor: "center-right", rotation: 0, mirrorWithHandedness: true, label: "Rotate the shoulders and racket together" },
-    move: { icon: "directional", anchor: "bottom-right", rotation: 0, mirrorWithHandedness: true, label: "Move laterally toward the forehand contact area" },
+    move: { icon: "directional", anchor: "top-right", rotation: 180, mirrorWithHandedness: true, label: "Move laterally toward the forehand contact area" },
     space: { icon: "separation", anchor: "center-right", rotation: 0, mirrorWithHandedness: false, label: "Create horizontal space between the body and racket" },
     strike: { icon: "directional", anchor: "center-right", rotation: -45, mirrorWithHandedness: true, label: "Swing forward and upward through contact" },
-    recover: { icon: "directional", anchor: "bottom-right", rotation: 180, mirrorWithHandedness: true, label: "Push laterally back toward recovery position" },
+    recover: { icon: "directional", anchor: "bottom-right", rotation: 0, mirrorWithHandedness: true, label: "Push laterally back toward recovery position" },
   },
   backhand: {
-    read: { icon: "directional", anchor: "top-left", rotation: 180, mirrorWithHandedness: true, label: "Follow the incoming ball toward the backhand side" },
+    read: { icon: "directional", anchor: "top-left", rotation: 0, mirrorWithHandedness: true, label: "Follow the incoming ball toward the backhand side" },
     split: { icon: "directional", anchor: "center-left", rotation: 90, mirrorWithHandedness: false, label: "Lower into a balanced split-step landing" },
     turn: { icon: "rotation", anchor: "center-left", rotation: 0, mirrorWithHandedness: true, label: "Rotate both shoulders while the hands stay connected" },
-    move: { icon: "directional", anchor: "bottom-left", rotation: 180, mirrorWithHandedness: true, label: "Move laterally toward the backhand contact area" },
+    move: { icon: "directional", anchor: "top-left", rotation: 0, mirrorWithHandedness: true, label: "Move laterally toward the backhand contact area" },
     space: { icon: "separation", anchor: "center-left", rotation: 0, mirrorWithHandedness: false, label: "Create horizontal space for both arms" },
     strike: { icon: "directional", anchor: "center-left", rotation: -135, mirrorWithHandedness: true, label: "Drive the racket forward and upward through contact" },
-    recover: { icon: "directional", anchor: "bottom-left", rotation: 0, mirrorWithHandedness: true, label: "Push laterally back toward recovery position" },
+    recover: { icon: "directional", anchor: "bottom-left", rotation: 180, mirrorWithHandedness: true, label: "Push laterally back toward recovery position" },
   },
   serve: {
     set: { icon: "separation", anchor: "bottom-right", rotation: 0, mirrorWithHandedness: false, label: "Set the feet into a stable platform" },
